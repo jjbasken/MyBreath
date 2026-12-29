@@ -1,0 +1,10 @@
+# Signing key: never commit
+signing.keystore
+signing.pass
+*.keystore
+*.jks
+
+# Downloads and build output
+tools/
+build/
+__pycache__/

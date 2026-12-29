@@ -1,0 +1,71 @@
+// Breathing patterns, soundscapes and lessons. Step = [kind, seconds, label, fill level (0-1)]
+// kinds: in, hold (full), out, rest (empty)
+const rep = (n, a) => Array.from({length: n}, () => a).flat();
+const GOALS = {calm:'Calm', sleep:'Sleep', focus:'Focus', energy:'Energy', train:'Training'};
+const FAST = 'Fast breathing can make you dizzy, tingly or faint. Sit or lie down. Never do it in or near water, while driving, or standing. Skip it if you are pregnant or have epilepsy, heart or blood pressure problems, or a history of panic attacks or fainting, unless your doctor agrees.';
+const HOLDS = 'Holds should never be a fight. Shorten or skip them if you strain, and never practise holds in water or while driving. Ask your doctor first if you are pregnant or have heart, lung or blood pressure problems.';
+const PATTERNS = [
+ {id:'box', name:'Box breathing', goals:['focus','calm'], min:5, steps:[['in',4],['hold',4],['out',4],['rest',4]],
+  about:'Four equal sides: in, hold, out, hold. The even count gives a busy mind one simple thing to follow, which is why it is popular before high-pressure work.', tip:'If four feels long, build your own version with threes.'},
+ {id:'478', name:'4-7-8', goals:['sleep','calm'], min:3, steps:[['in',4],['hold',7],['out',8,'Breathe out, softly whooshing']],
+  about:'A short inhale, a long hold and a longer exhale. Many people use it in bed as a signal that the day is finished.', tip:'Four rounds is plenty when you are new to it.', warn:HOLDS},
+ {id:'coherent', name:'Coherent breathing', goals:['calm','focus'], min:10, steps:[['in',5.5],['out',5.5]],
+  about:'About five and a half breaths a minute, with no holds. Around this pace, heart rate tends to rise and fall in step with the breath, which is the basis of heart rate variability training.', tip:'Ten minutes a day is a good steady habit.'},
+ {id:'equal', name:'Equal breathing', goals:['calm','focus'], min:5, steps:[['in',4],['out',4]],
+  about:'Same length in, same length out. The easiest place to start, and a good reset between tasks.', tip:'Keep it quiet enough that nobody beside you would notice.'},
+ {id:'long', name:'Long exhale', goals:['calm','sleep'], min:5, steps:[['in',4],['out',8]],
+  about:'An exhale twice as long as the inhale. Heart rate naturally eases as you breathe out, so this gives you more of the settling half.', tip:'Purse your lips slightly to make the air last.'},
+ {id:'easy', name:'Easy exhale', goals:['calm','sleep'], min:3, steps:[['in',3],['out',6]],
+  about:'A smaller version of the long exhale, for beginners, for a stuffy nose, or for days when a slow count feels like work.', tip:'Let your shoulders drop on every out-breath.'},
+ {id:'sigh', name:'Double-inhale sigh', goals:['calm'], min:2, steps:[['in',2.5,'Breathe in',.78],['in',1.2,'Sip a little more',1],['out',6.5,'Long breath out'],['rest',1]],
+  about:'One breath in through the nose, a second small sip on top, then a long sigh out. Your body does this by itself now and then; doing it on purpose is a quick way to take the edge off.', tip:'Even three rounds can help.'},
+ {id:'ground', name:'Steady me', goals:['calm'], min:4, steps:[['in',2.5],['out',2.5]], ramp:[['in',3.5],['out',6.5]],
+  about:'For anxious moments. It begins close to the fast pace you may already be at, then slows down a little at a time instead of demanding a deep breath straight away.', tip:'Press your feet into the floor and name what you can see.', warn:'If you have chest pain, or trouble breathing that does not ease, get medical help rather than using an app.'},
+ {id:'wind', name:'Wind-down', goals:['sleep'], min:12, steps:[['in',4],['out',5]], ramp:[['in',4],['hold',0],['out',8],['rest',2]], 
+  about:'The exhale stretches from five to eight seconds across the session, with a small pause growing at the bottom.', tip:'Turn on the dark screen and let it carry you.'},
+ {id:'nostril', name:'Alternate nostril', goals:['calm','focus'], min:6, steps:[['in',4,'In through the left'],['hold',2,'Close both'],['out',6,'Out through the right'],['in',4,'In through the right'],['hold',2,'Close both'],['out',6,'Out through the left']],
+  about:'Nadi shodhana, a classic yoga practice. Use your thumb and ring finger to close one side at a time, so the breath crosses over.', tip:'Skip it when your nose is blocked.'},
+ {id:'hum', name:'Humming bee', goals:['calm','sleep'], min:4, steps:[['in',4],['out',9,'Hum it out']],
+  about:'Bhramari, from yoga. Breathe in through the nose, then hum the whole way out with your lips closed. The vibration in your face and chest is pleasantly absorbing.', tip:'A low note is easier to hold than a high one.'},
+ {id:'ocean', name:'Ocean breath', goals:['calm','focus'], min:6, steps:[['in',5],['out',7]],
+  about:'Ujjayi. Narrow the back of your throat slightly, as if fogging a mirror with your mouth closed, so each breath makes a soft surf sound.', tip:'The sound should be gentle, not forced.'},
+ {id:'cooling', name:'Cooling breath', goals:['calm'], min:3, steps:[['in',4,'In over the tongue'],['hold',2],['out',6,'Out through the nose']],
+  about:'Sitali. Curl your tongue into a tube, or part your teeth if yours does not curl, and draw air across it. Nice in hot weather.', tip:'Not one for smoky or very cold air.'},
+ {id:'light', name:'Light breathing', goals:['train','calm'], min:5, steps:[['in',3,'A small breath in'],['out',4,'Relax it out'],['rest',2]],
+  about:'In the spirit of the Buteyko method: breathe a bit less than you want to, through the nose, until you notice a mild and comfortable hunger for air.', tip:'If you start gulping, you went too light. Rest and begin again.', warn:HOLDS},
+ {id:'tactical', name:'Tactical breathing', goals:['focus'], min:4, steps:[['in',4],['hold',4],['out',6],['rest',2]],
+  about:'A box with a longer way out. It keeps the alertness of box breathing while easing tension a little faster.', tip:'Good in the last few minutes before you go on.'},
+ {id:'triangle', name:'Triangle', goals:['focus'], min:4, steps:[['in',4],['hold',4],['out',4]],
+  about:'Three equal sides with no pause at the bottom, which many people find the least comfortable part of a box.', tip:'Trace a triangle with one finger as you go.'},
+ {id:'bright', name:'Bright morning', goals:['energy'], min:3, steps:[['in',6],['hold',2],['out',4]],
+  about:'A longer inhale than exhale, the reverse of a calming pattern. A gentle lift with no fast breathing.', tip:'Try it by a window, before coffee.'},
+ {id:'bellows', name:'Bellows breath', goals:['energy'], min:3, steps:[...rep(12,[['in',1],['out',1]]),['in',4,'Slow breath in'],['out',6,'Slow breath out'],['in',4],['out',6]],
+  about:'Bhastrika. Twelve brisk, even breaths through the nose, then two slow ones to recover, repeated.', tip:'Move from the belly and keep the shoulders still.', warn:FAST},
+ {id:'fire', name:'Breath of fire', goals:['energy'], min:3, steps:[...rep(20,[['in',.65,'Let it in'],['out',.45,'Snap it out']]),['in',5,'Slow breath in'],['hold',3],['out',7,'Slow breath out'],['in',4],['out',6]],
+  about:'Kapalabhati. Short, sharp exhales driven by the belly, with the inhales happening by themselves.', tip:'Best on an empty stomach.', warn:FAST},
+ {id:'power', name:'Ice Breathing', goals:['energy','train'], ns:[20,30,40,50], rounds:3, type:'rounds', n:30, pace:[1.7,1.5], rec:15,
+  about:'A set of full breaths, then let the air go and hold for as long as is comfortable. Take one recovery breath, hold it for fifteen seconds, and go again.', tip:'Tap the screen the moment you want to breathe, even if you set a hold length. Your hold times are saved.', warn:FAST},
+ {id:'gentle', name:'Gentle rounds', goals:['train','calm'], ns:[5,10,15,20], rounds:3, type:'rounds', n:10, pace:[3.5,4.5], rec:8,
+  about:'The same shape as Ice Breathing at a calm pace, so there is no over-breathing: slow breaths, an easy open hold, a short recovery.', tip:'Stop the hold at the first real urge, not the last.', warn:HOLDS},
+ {id:'endure', name:'CO₂ tolerance', goals:['train'], min:6, steps:[['in',4],['hold',6],['out',6],['rest',4]],
+  about:'Longer pauses on both sides let carbon dioxide build slightly, so the urge to breathe becomes more familiar. Popular with endurance athletes.', tip:'You should be able to finish each round without gasping.', warn:HOLDS},
+ {id:'recover', name:'After exercise', goals:['train','calm'], min:4, steps:[['in',2],['out',2.5]], ramp:[['in',5],['out',6]],
+  about:'Starts at a post-workout pace and brings you down to slow nasal breathing.', tip:'Switch from mouth to nose as soon as you can.'},
+ {id:'unblock', name:'Clear a stuffy nose', goals:['train'], min:4, steps:[['in',3,'Small breath in'],['out',3],['rest',8,'Pinch your nose, nod gently'],...rep(4,[['in',3,'Quietly, through the nose'],['out',3]])],
+  about:'A small breath, a short pause with the nose pinched while you nod your head, then calm nasal breathing. The effect is usually temporary but often enough to get you breathing through your nose.', tip:'Let go early if the pause feels strong.', warn:HOLDS},
+ {id:'rest', name:'Guided body rest', goals:['sleep','calm'], min:12, steps:[['in',4],['out',7]],
+  about:'Yoga nidra style. Lie down while the app walks your attention around your body. Best with voice cues on.', tip:'Falling asleep counts as success.',
+  prompts:['Lie back and let the floor or bed take your weight.','Let your eyes close. There is nothing to get right.','Notice your right hand. Thumb, fingers, palm.','Right forearm, elbow, shoulder. Heavy and warm.','Now the left hand. Thumb, fingers, palm.','Left forearm, elbow, shoulder. Let it sink.','Both feet. Toes, soles, heels.','Ankles, calves and knees, growing loose.','Thighs and hips, wide and heavy.','Belly. Feel it lift and settle by itself.','Chest and upper back, softening.','Throat, jaw and tongue. Leave space between your teeth.','Cheeks, eyes and forehead, smooth.','Your whole body at once, resting.','Picture a wide, still shoreline at dusk.','Stay here as long as you like.']},
+];
+const SOUNDS = [['surf','Surf'],['rain','Rain'],['stream','Stream'],['wind','Wind'],['hush','Deep hush'],['drone','Warm drone'],['bowls','Singing bowls']];
+const BEATS = [['Deep sleep',2],['Drowsy',6],['Relaxed',10],['Alert',16],['Sharp',40]];
+const MIXES = [['Night shore',{surf:.6,wind:.2},2],['Rainy window',{rain:.6,hush:.25},0],['Quiet temple',{bowls:.6,drone:.35},6],['Desk hush',{hush:.6},16],['River walk',{stream:.55,wind:.25},10]];
+const LESSONS = [
+ {t:'Notice first', p:'equal', b:['Before you change your breathing, find out what it already does. Sit for a minute with one hand on your chest and one on your belly. Which hand moves more? Is the air going through your nose or your mouth?','There is no wrong answer. Stress, desk posture and habit all pull breathing high into the chest, and most people never notice.','Today, just catch yourself three times and look.']},
+ {t:'Use your nose', p:'light', b:['Your nose warms, moistens and filters air, and its narrower passage slows you down. Your mouth does none of that; it is a useful spare for hard effort and colds.','If you often wake with a dry mouth, you may be mouth breathing at night. If you also snore loudly, stop breathing in your sleep or feel exhausted by day, talk to a doctor, since sleep apnea is common and treatable.','Today, pick one routine activity, such as washing up or walking to the shop, and do it with your mouth closed.']},
+ {t:'Breathe low', p:'ocean', b:['The diaphragm is a dome of muscle under your lungs. When it contracts it moves down, your belly and lower ribs widen, and air flows in. Let it do the work and your neck and shoulders can rest.','Lie down with a book on your belly. Breathe so the book rises and falls while your chest stays fairly quiet.','Do not push your belly out. Let the breath move it.']},
+ {t:'Less can be enough', p:'coherent', b:['“Take a deep breath” is often heard as “take a huge breath.” Yet at rest your blood is usually almost full of oxygen already. Breathing much more than you need mostly blows off carbon dioxide, which can leave you light-headed and tingly.','Slow and quiet is a better aim than big. If someone across the room can hear you breathe, try softening it.','Today’s practice is slow, but each breath should be ordinary in size.']},
+ {t:'The way out is the way down', p:'long', b:['Your heart speeds up slightly as you breathe in and slows as you breathe out. Lengthening the exhale leans on that natural rhythm, and it is the simplest calming tool you can carry.','It works with no app and no quiet room. In a queue or a meeting, breathe in for three and out for six, a few times.','If a count makes you strain, shorten it. The ratio matters more than the number.']},
+ {t:'Breathing for effort', p:'tactical', b:['For easy cardio, try staying with nasal breathing. If you cannot, slow down a little; it is a handy built-in speed limit. When the work gets hard, use your mouth as well.','For lifting, a common approach is to breathe in before the hard part and out as you push through it. People with high blood pressure should avoid long breath-holds under load.','Afterwards, bring your breathing down on purpose instead of flopping onto your phone.']},
+ {t:'Make it stick', p:'box', b:['Short and daily beats long and rare. Attach your practice to something that already happens: the kettle, the parked car, brushing your teeth.','Choose one pattern for calm, one for focus and one for sleep, and mark them as favourites. Variety is fun, but familiarity is what helps when you are stressed.','Set a reminder in Settings, and missed days are fine. Just take the next breath.']},
+];
