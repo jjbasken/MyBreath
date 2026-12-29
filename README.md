@@ -1,6 +1,6 @@
 # My Breath
 
-A calm, private breathing app for Android. The tide rises as you breathe in and falls as you breathe out. Everything is included: no paid tier, no account, no ads, and no internet permission.
+A calm, private breathing app for Android. The tide rises as you breathe in and falls as you breathe out. Everything is included: no paid tier, no account and no ads.
 
 <p>
 <img src="docs/home.png" width="200" alt="Home screen with a suggested pattern">
@@ -11,8 +11,10 @@ A calm, private breathing app for Android. The tide rises as you breathe in and 
 
 ## Install
 
-1. On your phone, download [my-breath.apk](my-breath.apk) (Android 10 or newer).
+1. On your phone, download [my-breath.apk](https://github.com/jjbasken/MyBreath/releases/latest/download/my-breath.apk) (Android 10 or newer).
 2. Open it and allow installs from that source. Android warns you because the app is not from the Play Store.
+
+After that the app keeps itself up to date: it downloads new versions and shows an **Install** button on the home screen. The first time, Android asks you to allow My Breath to install apps.
 
 ## Features
 
@@ -35,6 +37,8 @@ Fast breathing and long breath-holds can make you faint. Do them sitting or lyin
 
 Your history and settings stay on your phone, apart from backup files you save yourself and Android's own device backup, if you have it turned on.
 
+The app goes online for one thing: checking this repository's releases for a new version, at most every six hours. GitHub sees that request like any other download. You can turn it off in Settings.
+
 ## Build it yourself
 
 You need Linux with `bash`, `curl`, `unzip` and `zip`. On an ARM machine you also need x86 emulation, such as FEX, because Google only ships x86 build tools.
@@ -46,17 +50,21 @@ You need Linux with `bash`, `curl`, `unzip` and `zip`. On an ARM machine you als
 
 The first build creates `signing.keystore` and `signing.pass`. Keep them private and backed up, since an update only installs over an app signed with the same key. An APK you build yourself will not install over the one in this repository; save a backup in the app and uninstall that one first.
 
-Raise `versionCode` in `app/AndroidManifest.xml` for each update.
+## Releases
+
+Pushing a change to the app on `main` makes GitHub Actions run the tests, build and sign the APK, and publish it as the next version. Changes to the README alone do not. You can also start it by hand from the Actions tab.
+
+It needs two repository secrets: `SIGNING_KEYSTORE` (`base64 -w0 signing.keystore`) and `SIGNING_PASS` (the contents of `signing.pass`). Without them it only runs the tests.
 
 ## Tests
 
-The tests drive the app's screens in headless Firefox and need Python 3. The four parts are independent, so they can run at the same time.
+The tests drive the app's screens in headless Firefox and need Python 3. They also check the updater's download code. Run `./get-tools.sh` first.
 
 ```bash
-for part in patterns flows looks lock; do python3 test/run.py $part & done; wait
+./test/all.sh
 ```
 
-They do not cover the Android-only parts: vibration, spoken cues, notifications and playback on a locked phone.
+They do not cover the Android-only parts: vibration, spoken cues, notifications, installing updates and playback on a locked phone.
 
 ## Where things are
 
@@ -65,7 +73,7 @@ They do not cover the Android-only parts: vibration, spoken cues, notifications 
 | `app/assets/data.js` | Patterns, sounds and lessons |
 | `app/assets/app.js` | Screens and the session timer |
 | `app/assets/audio.js` | Sound generation |
-| `app/java/` | Android side: reminders, vibration, speech, locked playback |
+| `app/java/` | Android side: reminders, vibration, speech, locked playback, updates |
 
 The app id is `io.github.jjbasken.mybreath`.
 

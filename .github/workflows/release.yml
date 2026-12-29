@@ -1,0 +1,44 @@
+# Tests, builds and publishes a new version whenever the app itself changes on main.
+name: Release
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', 'build.sh', 'get-tools.sh', '.github/workflows/release.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: release
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      VERSION_NAME: 3.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {fetch-depth: 0, persist-credentials: false}
+      - name: Get build tools
+        run: ./get-tools.sh
+      - name: Test
+        run: ./test/all.sh
+      - name: Build and publish
+        if: github.ref == 'refs/heads/main'
+        env:
+          KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+          PASS: ${{ secrets.SIGNING_PASS }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$KEYSTORE" ] || [ -z "$PASS" ]; then
+            echo "::warning::Tests passed, but nothing was published: add the SIGNING_KEYSTORE and SIGNING_PASS secrets, then run this workflow again."
+            exit 0
+          fi
+          umask 077
+          printf %s "$KEYSTORE" | base64 -d > signing.keystore
+          printf %s "$PASS" > signing.pass
+          export VERSION_CODE=$((100 + GITHUB_RUN_NUMBER)); TAG=v$VERSION_NAME
+          ./build.sh
+          rm signing.keystore signing.pass
+          printf 'code=%s\nname=%s\ntag=%s\nsha256=%s\n' "$VERSION_CODE" "$VERSION_NAME" "$TAG" "$(sha256sum my-breath.apk | cut -d' ' -f1)" > version.properties
+          LAST=$(git describe --tags --abbrev=0 2>/dev/null || true)
+          git log --no-merges --format='- %s' ${LAST:+$LAST..}HEAD | head -30 > notes.md
+          gh release create "$TAG" my-breath.apk version.properties --target "$GITHUB_SHA" --title "My Breath $VERSION_NAME" --notes-file notes.md --latest

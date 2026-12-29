@@ -2,7 +2,7 @@
 const $ = i => document.getElementById(i), N = window.Native;
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const KEY = 'mybreath1';
-const FRESH = {fav:[], custom:[], log:[], holds:[], done:[], ok:{}, mix:{surf:.5}, bi:{beat:0, tone:180, vol:.5}, sesSound:true, cue:'chime', cueVol:.6, voice:false, haptic:true, mins:{}, opt:{}, off:0, rem:[]};
+const FRESH = {fav:[], custom:[], log:[], holds:[], done:[], ok:{}, mix:{surf:.5}, bi:{beat:0, tone:180, vol:.5}, sesSound:true, cue:'chime', cueVol:.6, voice:false, haptic:true, mins:{}, opt:{}, off:0, upd:true, rem:[]};
 const clone = x => JSON.parse(JSON.stringify(x));
 let D = clone(FRESH);
 try { D = Object.assign(clone(FRESH), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
@@ -28,7 +28,7 @@ function counts(p) {
 }
 
 // ---------- views ----------
-let view = 'home', arg = null, goal = '', q = '', B = null, holdKind = 'pause', T = null, undo = null;
+let view = 'home', arg = null, goal = '', q = '', B = null, holdKind = 'pause', T = null, undo = null, upd = '';
 const TABS = [['home','Breathe','tide'],['hold','Hold','hold'],['sounds','Sounds','sound'],['learn','Learn','learn'],['prog','Progress','prog']];
 const parent = {pattern:'home', build:'home', lesson:'learn', settings:'prog'};
 function go(v, a = null) { if (T) clearInterval(T.iv), T = null, N?.keepOn(false); view = v; arg = a; draw(); scrollTo(0, 0); }
@@ -45,7 +45,7 @@ const V = {
   home() {
     const h = new Date().getHours(), [hi, id] = h < 5 ? ['Still awake?', 'wind'] : h < 11 ? ['Start the day', 'bright'] : h < 17 ? ['Find your footing', 'box'] : h < 21 ? ['Let the day go', 'long'] : ['Ready for sleep', '478'], p = find(id);
     return `<div class="hero"><h1>${hi}</h1><div class="sea"><div><b>${p.name}</b>${counts(p)}, ${D.mins[id] || p.min} min</div><button class="go" data-a="open" data-id="${id}">Begin</button></div></div>
-    ${chips([['','Everything'], ...Object.entries(GOALS)], goal, 'goal')}<input type="search" id="q" placeholder="Search patterns" aria-label="Search patterns" value="${esc(q)}"><div id="list">${list()}</div><p style="margin-top:22px"><button class="alt wide" data-a="new">Build your own pattern</button></p>`;
+    ${upd ? `<div class="warn top"><span><b>Version ${esc(upd)} is ready</b><br><small>Your history stays put.</small></span><button class="go" data-a="upinst">Install</button></div>` : ''}${chips([['','Everything'], ...Object.entries(GOALS)], goal, 'goal')}<input type="search" id="q" placeholder="Search patterns" aria-label="Search patterns" value="${esc(q)}"><div id="list">${list()}</div><p style="margin-top:22px"><button class="alt wide" data-a="new">Build your own pattern</button></p>`;
   },
   pattern() {
     const p = find(arg); if (!p) return V.home(); const r = p.type === 'rounds', cur = D.mins[p.id] || (r ? p.rounds : p.min);
@@ -97,7 +97,8 @@ const V = {
   settings() {
     return head('Settings') + `<h2>Cues</h2>${tog('voice','Speak each step')}${tog('haptic','Vibrate on each step')}<label class="set"><span style="width:44%">Cue volume</span><input type="range" min="0" max="1" step=".05" value="${D.cueVol}" data-set="cueVol"></label>
     <h2>Daily reminders</h2>${N ? D.rem.map((r, i) => `<div class="set"><input type="time" value="${r}" data-rem="${i}" aria-label="Reminder time" style="width:160px"><button class="ic" data-a="rdel" data-id="${i}" aria-label="Remove reminder">${ic('x')}</button></div>`).join('') + (D.rem.length < 6 ? '<p style="margin-top:12px"><button class="alt" data-a="radd">Add a reminder</button></p>' : '') + '<small>Android may deliver these a few minutes late to save battery.</small>' : '<p class="dim">Reminders work in the installed Android app.</p>'}
-    <h2>Your data</h2><p>Everything stays on this device. The app has no internet permission.</p><p><button class="alt" data-a="exp">Save a backup</button> <button class="alt" data-a="imp">Restore a backup</button></p><input type="file" id="file" accept=".json,application/json" hidden>`;
+    <h2>Your data</h2><p>Your history and settings stay on this device.${N ? ' The app only goes online to look for updates.' : ''}</p><p><button class="alt" data-a="exp">Save a backup</button> <button class="alt" data-a="imp">Restore a backup</button></p><input type="file" id="file" accept=".json,application/json" hidden>
+    ${N ? `<h2>Updates</h2>${tog('upd','Get updates automatically','Checks GitHub and downloads new versions')}<p style="margin-top:12px">${upd ? `<button class="go" data-a="upinst">Install version ${esc(upd)}</button>` : '<button class="alt" data-a="upchk">Check now</button>'} <small>You have version ${esc(N.version())}</small></p>` : ''}`;
   }
 };
 const when = t => new Date(+t).toLocaleString([], {weekday:'short', day:'numeric', month:'short', hour:'numeric', minute:'2-digit'});
@@ -216,6 +217,7 @@ const A = {
   ldone:() => { const i = D.done.indexOf(+arg); i < 0 ? D.done.push(+arg) : D.done.splice(i, 1); save(); go(i < 0 ? 'learn' : 'lesson', arg); },
   radd:() => { D.rem.push('09:00'); syncRem(); draw(); }, rdel:i => { D.rem.splice(+i, 1); syncRem(); draw(); },
   exp:() => { const j = JSON.stringify({app:'mybreath', v:1, data:D}); if (N) return N.exportBackup(j, 'my-breath-' + day() + '.json'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([j], {type:'application/json'})); a.download = 'my-breath-' + day() + '.json'; a.click(); }, imp:() => N ? N.importBackup() : $('file').click(),
+  upchk:() => { toast('Checking...'); N.checkUpdate(true); }, upinst:() => N.installUpdate(),
   end:() => finish(false), pause:() => pause(!S.paused), dark:() => $('ses').classList.toggle('dark')
 };
 function restore(txt) { // checks shape before replacing anything
@@ -224,7 +226,7 @@ function restore(txt) { // checks shape before replacing anything
     c.fav = x.fav.filter(str); c.done = x.done.filter(num); c.rem = x.rem.filter(r => /^\d\d:\d\d$/.test(r)).slice(0, 6);
     c.log = x.log.filter(l => num(l.t) && num(l.s) && str(l.n)).map(l => ({t:l.t, s:l.s, n:l.n, id:String(l.id)})); c.holds = x.holds.filter(h => num(h.t) && num(h.s)).map(h => ({t:h.t, s:h.s, k:String(h.k)}));
     c.custom = x.custom.filter(p => str(p.id) && str(p.name) && Array.isArray(p.steps) && p.steps.length && p.steps.every(s => NAME[s[0]] && +s[1] >= .5)).map(p => ({id:p.id, custom:true, name:p.name, about:String(p.about||''), warn:p.warn ? String(p.warn) : undefined, goals:(p.goals||[]).filter(g => GOALS[g]), min:+p.min || 5, steps:p.steps.map(s => [s[0], +s[1], s[2] ? String(s[2]) : undefined, num(s[3]) ? s[3] : undefined])}));
-    ['sesSound','voice','haptic'].forEach(k => c[k] = !!x[k]); if (['chime','swell','off'].includes(x.cue)) c.cue = x.cue; if (num(x.cueVol)) c.cueVol = x.cueVol;
+    ['sesSound','voice','haptic'].forEach(k => c[k] = !!x[k]); c.upd = x.upd !== false; if (['chime','swell','off'].includes(x.cue)) c.cue = x.cue; if (num(x.cueVol)) c.cueVol = x.cueVol;
     c.mix = {}; SOUNDS.forEach(([k]) => { if (num(x.mix?.[k])) c.mix[k] = x.mix[k]; }); ['beat','tone','vol'].forEach(k => { if (num(x.bi?.[k])) c.bi[k] = x.bi[k]; }); Object.entries(x.mins||{}).forEach(([k, v]) => { if (num(v) && v > 0) c.mins[k] = v; }); if (num(x.off) && x.off >= 0) c.off = x.off;
     PATTERNS.filter(p => p.ns).forEach(p => { const o = x.opt?.[p.id]; if (o) { const r = {}; if (p.ns.includes(o.n)) r.n = o.n; if ([1.3,1,.8].includes(o.pace)) r.pace = o.pace; if (num(o.hold) && o.hold >= 0 && o.hold <= 180) r.hold = o.hold; c.opt[p.id] = r; } });
     const old = D; D = c; syncRem(); draw(); toast('Backup restored', () => { D = old; syncRem(); draw(); });
@@ -244,7 +246,10 @@ document.addEventListener('change', e => { const t = e.target; if (t.dataset.rem
 // In the Android app the page is never hidden while something plays. In a browser, or if the service could not start, pause instead
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(true); if (!S && Snd.playing) { Snd.stop(); syncBg(); if (view === 'sounds') draw(); } } });
 document.addEventListener('keydown', e => { if (S && e.key === 'Escape') finish(false); });
+window.updateReady = v => { if (upd === v) return; upd = v; if (!S && (view === 'settings' || (view === 'home' && document.activeElement?.id !== 'q'))) { const y = scrollY; draw(); scrollTo(0, y); } };
+window.autoCheck = () => { if (N && D.upd) N.checkUpdate(false); };
 window.appBack = () => { if (S) { finish(false); return true; } if (view === 'home') return false; if (parent[view]) A.back(); else go('home'); return true; };
 window.setInsets = (t, b) => { document.documentElement.style.setProperty('--st', t + 'px'); document.documentElement.style.setProperty('--sb', b + 'px'); };
 if (N) { const [t, b] = N.insets().split(','); setInsets(t, b); }
 draw();
+autoCheck();

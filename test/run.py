@@ -6,7 +6,7 @@ prof = tempfile.mkdtemp(); open(prof + '/user.js', 'w').write(f'user_pref("mario
 page = root / 'app/assets/index.html'
 if part == 'lock': # a copy of the page with a stand-in for the Android side that records what it is told
     import shutil; shutil.copytree(root / 'app/assets', prof + '/a'); page = pathlib.Path(prof + '/a/index.html')
-    h = page.read_text(); page.write_text(h.replace('<script src="data.js">', '<script>window.bg=[];window.Native={insets:()=>"24,16",background:(o,t)=>bg.push([o,t]),keepOn(o){window.kept=o},vibrate(){},speak(){},hush(){},reminders(){},askNotify(){window.asked=1}}</script><script src="data.js">'))
+    h = page.read_text(); page.write_text(h.replace('<script src="data.js">', '<script>window.bg=[];window.Native={insets:()=>"24,16",background:(o,t)=>bg.push([o,t]),keepOn(o){window.kept=o},vibrate(){},speak(){},hush(){},reminders(){},askNotify(){window.asked=1},version:()=>"3.0",checkUpdate(a){(window.chk=window.chk||[]).push(a)},installUpdate(){window.inst=1}}</script><script src="data.js">'))
 fx = subprocess.Popen(['firefox', '--headless', '--marionette', '--no-remote', '--profile', prof, '--width', '700', '--height', '1000'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 for _ in range(80):
     try: s = socket.create_connection(('127.0.0.1', port)); break
@@ -71,6 +71,8 @@ try:
         js("go('home');window.scrollTo(0,420);1"); shot('list')
         js("SOUNDS.forEach(([k])=>D.mix[k]=.3);D.bi.beat=6;Snd.play(D.mix,D.bi);['in','out','hold','done'].forEach(k=>{Snd.cue(k,'swell',.5,4);Snd.cue(k,'chime',.5,4)});Snd.stop();1"); time.sleep(3)
     if part == 'lock':
+        ok('checks for updates on opening', js('JSON.stringify(chk)') == '[false]'); js("updateReady('3.7');1"); shot('update'); js("click('upinst');1"); ok('update offered and installable from home', js('inst===1'))
+        js("go('settings');1"); shot('settings'); js("const u=document.querySelector('[data-set=upd]');u.click();autoCheck();1"); ok('automatic checks can be turned off', js('!D.upd&&chk.length===1')); js("upd='';go('settings');click('upchk');1"); ok('manual check still works', js('chk.at(-1)===true'))
         last = lambda: js('JSON.stringify(bg.at(-1))')
         js("go('sounds');click('play');1"); ok('playing sounds starts background mode', last() == '[true,"Sounds"]'); ok('screen may turn off for sounds', not js('window.kept'))
         js('interrupt(true);1'); ok('call silences sound', not js('Snd.playing')); ok('background mode survives a call', last() == '[true,"Sounds"]'); js('interrupt(false);1'); ok('sound returns after call', js('Snd.playing'))

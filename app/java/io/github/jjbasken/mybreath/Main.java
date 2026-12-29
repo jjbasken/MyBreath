@@ -20,7 +20,7 @@ import org.json.JSONObject;
 
 /** Hosts the bundled page and gives it the few things a web page cannot do by itself. */
 public class Main extends Activity {
-    private static final int EXPORT = 1, IMPORT = 2;
+    private static final int EXPORT = 1, IMPORT = 2, ALLOW = 4;
     private static Main live;
     private boolean playing;
     private Web web;
@@ -50,6 +50,7 @@ public class Main extends Activity {
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowContentAccess(false);
+        s.setBlockNetworkLoads(true); // only the updater goes online, never the page
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
@@ -86,6 +87,8 @@ public class Main extends Activity {
     @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); bars(); }
     @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putString("pending", pending); }
 
+    @Override protected void onStart() { super.onStart(); js("window.autoCheck&&autoCheck()"); }
+
     @Override public void onBackPressed() {
         web.evaluateJavascript("window.appBack?appBack():false", r -> { if (!"true".equals(r)) moveTaskToBack(true); });
     }
@@ -100,6 +103,7 @@ public class Main extends Activity {
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == ALLOW) { if (getPackageManager().canRequestPackageInstalls()) Updater.install(this); return; }
         if (res != RESULT_OK || data == null || data.getData() == null) return;
         Uri u = data.getData();
         try {
@@ -145,6 +149,20 @@ public class Main extends Activity {
                 try { if (on) startService(i); else stopService(i); } catch (RuntimeException e) { ok = playing && on; }
                 playing = ok;
                 web.sync();
+            });
+        }
+
+        @JavascriptInterface public String version() {
+            try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return ""; }
+        }
+
+        @JavascriptInterface public void checkUpdate(boolean asked) { Updater.check(getApplicationContext(), asked); }
+
+        @JavascriptInterface public void installUpdate() {
+            runOnUiThread(() -> {
+                if (getPackageManager().canRequestPackageInstalls()) { Updater.install(getApplicationContext()); return; }
+                try { startActivityForResult(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())), ALLOW); }
+                catch (Exception e) { js("toast('Allow My Breath to install apps in Android settings first')"); }
             });
         }
 

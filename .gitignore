@@ -8,3 +8,6 @@ signing.pass
 tools/
 build/
 __pycache__/
+old-key/
+my-breath.apk
+github-secret-*
